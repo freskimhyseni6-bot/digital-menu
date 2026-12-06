@@ -30,7 +30,7 @@ function format_price($price): string
 /* ---------------------------------------------------------------------------
  * Friendly error pages (never leak technical details)
  * ------------------------------------------------------------------------- */
-function fail_page(int $code, string $title, string$message): void
+function fail_page(int $code, string $title, string $message): void
 {
     if (!headers_sent()) {
         http_response_code($code);
@@ -46,9 +46,10 @@ function fail_page(int $code, string $title, string$message): void
 }
 
 set_exception_handler(function ($ex) {
-    error_log('[menu_db app] ' . get_class($ex) . ': ' . $ex->getMessage());$msg = 'Something went wrong on our side. Please try again in a moment.';
+    error_log('[menu_db app] ' . get_class($ex) . ': ' . $ex->getMessage());
+    $msg = 'Something went wrong on our side. Please try again in a moment.';
     if (APP_DEBUG) {
-        $msg .= ' [' .$ex->getMessage() . ']';
+        $msg .= ' [' . $ex->getMessage() . ']';
     }
     fail_page(500, 'Service unavailable', $msg);
 });
@@ -58,8 +59,8 @@ set_exception_handler(function ($ex) {
  * ------------------------------------------------------------------------- */
 function is_https(): bool
 {
-    return (!empty($_SERVER['HTTPS']) &&$_SERVER['HTTPS'] !== 'off')
-        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) &&$_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
 }
 
 if (!headers_sent()) {
@@ -96,7 +97,8 @@ function send_no_store(): void
 function db(): PDO
 {
     static $pdo = null;
-    if ($pdo === null) {$host = getenv('DB_HOST') ?: (defined('DB_HOST') ? DB_HOST : 'db.fr-roub1.bengt.wasmernet.com');
+    if ($pdo === null) {
+        $host = getenv('DB_HOST') ?: (defined('DB_HOST') ? DB_HOST : 'db.fr-roub1.bengt.wasmernet.com');
         $port = getenv('DB_PORT') ?: (defined('DB_PORT') ? DB_PORT : '20184');
         $name = getenv('DB_NAME') ?: (defined('DB_NAME') ? DB_NAME : 'db_cd849fe8');
         $user = getenv('DB_USERNAME') ?: (defined('DB_USER') ? DB_USER : 'user_0b11f4ed');
@@ -104,7 +106,7 @@ function db(): PDO
         $charset = defined('DB_CHARSET') ? DB_CHARSET : 'utf8mb4';
 
         $dsn = "mysql:host={$host};port={$port};dbname={$name};charset={$charset}";
-        $pdo = new PDO($dsn, $user,$pass, [
+        $pdo = new PDO($dsn, $user, $pass, [
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES   => false,
@@ -115,7 +117,8 @@ function db(): PDO
 
 function get_categories(): array
 {
-    $stmt = db()->prepare('SELECT id, name FROM categories ORDER BY id ASC');$stmt->execute();
+    $stmt = db()->prepare('SELECT id, name FROM categories ORDER BY id ASC');
+    $stmt->execute();
     return $stmt->fetchAll();
 }
 
@@ -128,9 +131,9 @@ function redirect(string $url): void
     exit;
 }
 
-function flash_set(string $type, string$message): void
+function flash_set(string $type, string $message): void
 {
-    $_SESSION['flash'] = ['type' => $type === 'error' ? 'error' : 'success', 'message' =>$message];
+    $_SESSION['flash'] = ['type' => $type === 'error' ? 'error' : 'success', 'message' => $message];
 }
 
 function flash_render(): string
@@ -138,7 +141,7 @@ function flash_render(): string
     if (empty($_SESSION['flash'])) {
         return '';
     }
-    $f =$_SESSION['flash'];
+    $f = $_SESSION['flash'];
     unset($_SESSION['flash']);
     return '<div class="alert alert-' . e($f['type']) . '" role="alert">' . e($f['message']) . '</div>';
 }
@@ -165,7 +168,8 @@ function require_admin(): void
  * ------------------------------------------------------------------------- */
 function csrf_token(): string
 {
-    if (empty($_SESSION['csrf_token'])) {$_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
     return $_SESSION['csrf_token'];
 }
@@ -178,8 +182,8 @@ function csrf_field(): string
 /** Stops the request with HTTP 403 unless a valid token was posted. */
 function csrf_verify(): void
 {
-    $sent =$_POST['csrf_token'] ?? '';
-    if (!is_string($sent) || $sent === '' \vert{}\vert{} !hash_equals(csrf_token(),$sent)) {
+    $sent = $_POST['csrf_token'] ?? '';
+    if (!is_string($sent) || $sent === '' || !hash_equals(csrf_token(), $sent)) {
         fail_page(403, 'Request blocked', 'Your session expired or the security token was invalid. Please go back, refresh the page and try again.');
     }
 }
@@ -192,7 +196,7 @@ function is_post(): bool
 /* ---------------------------------------------------------------------------
  * Input helpers + validation
  * ------------------------------------------------------------------------- */
-function input_str(array $source, string$key): string
+function input_str(array $source, string $key): string
 {
     return (isset($source[$key]) && is_string($source[$key])) ? trim($source[$key]) : '';
 }
@@ -204,7 +208,13 @@ function str_len(string $s): int
 
 function has_control_chars(string $s): bool
 {
-    return (bool) preg_match('/[\x00-\x1F\x7F]/', $s);
+    for ($i = 0, $len = strlen($s); $i < $len; $i++) {
+        $ord = ord($s[$i]);
+        if ($ord < 32 || $ord === 127) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function is_valid_id($value): bool
@@ -230,7 +240,80 @@ function validate_category_name(string $name): string
     return '';
 }
 
-function category_name_exists(string $name, int$excludeId = 0): bool
+function category_name_exists(string $name, int $excludeId = 0): bool
 {
-    $stmt = db()->prepare('SELECT COUNT(*) FROM categories WHERE name = :name AND id <> :id');$stmt->execute([':name' => $name, ':id' =>$excludeId]);
+    $stmt = db()->prepare('SELECT COUNT(*) FROM categories WHERE name = :name AND id <> :id');
+    $stmt->execute([':name' => $name, ':id' => $excludeId]);
     return (int) $stmt->fetchColumn() > 0;
+}
+
+function category_exists(int $id): bool
+{
+    $stmt = db()->prepare('SELECT COUNT(*) FROM categories WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    return (int) $stmt->fetchColumn() > 0;
+}
+
+/**
+ * Validates a menu item form.
+ * Returns ['errors' => [field => message], 'clean' => [name, description, price, category_id]]
+ */
+function validate_item(array $in): array
+{
+    $errors = [];
+
+    $name  = input_str($in, 'name');
+    $desc  = input_str($in, 'description');
+    $price = str_replace(',', '.', input_str($in, 'price'));
+    $catId = input_str($in, 'category_id');
+
+    // Name
+    if ($name === '') {
+        $errors['name'] = 'Please enter the item name.';
+    } elseif (!preg_match('//u', $name) || has_control_chars($name)) {
+        $errors['name'] = 'The name contains invalid characters.';
+    } elseif (str_len($name) > 100) {
+        $errors['name'] = 'The name must be 100 characters or fewer.';
+    }
+
+    // Description (optional, single paragraph)
+    if (!preg_match('//u', $desc)) {
+        $errors['description'] = 'The description contains invalid characters.';
+    } else {
+        $desc = trim((string) preg_replace('/\s+/u', ' ', $desc));
+        if (str_len($desc) > 255) {
+            $errors['description'] = 'The description must be 255 characters or fewer.';
+        }
+    }
+
+    // Price
+    $priceOut = $price;
+    if ($price === '') {
+        $errors['price'] = 'Please enter the price.';
+    } elseif (!is_numeric($price)) {
+        $errors['price'] = 'The price must be a number, for example 9.50.';
+    } elseif ((float) $price < 0) {
+        $errors['price'] = 'The price cannot be negative.';
+    } elseif (!preg_match('/^\d+(\.\d{1,2})?$/', $price)) {
+        $errors['price'] = 'Enter the price as a plain number with at most two decimals, for example 9.50.';
+    } elseif ((float) $price > 999999.99) {
+        $errors['price'] = 'The price is too large.';
+    } else {
+        $priceOut = number_format((float) $price, 2, '.', '');
+    }
+
+    // Category
+    if (!is_valid_id($catId) || !category_exists((int) $catId)) {
+        $errors['category_id'] = 'Please choose a category from the list.';
+    }
+
+    return [
+        'errors' => $errors,
+        'clean'  => [
+            'name'        => $name,
+            'description' => $desc,
+            'price'       => $priceOut,
+            'category_id' => $catId,
+        ],
+    ];
+}
